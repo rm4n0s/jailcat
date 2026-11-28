@@ -31,8 +31,12 @@ type EditorPageOpts struct {
 	OnDiscardDraft func()
 	// Try runs the Try of the window; the page makes its own when it is nil.
 	Try *TryController
-	// FirejailMissing is true when firejail is not installed: Try and Build are disabled.
+	// FirejailMissing is true when firejail is not installed: Try and Install are disabled.
 	FirejailMissing bool
+	// AppMissing is true when the scan did not find the build's app (SPEC §5, the Installed
+	// tab): the editor holds an app made from the build, so Try and Install are disabled
+	// and only Preview and Uninstall work.
+	AppMissing bool
 	// OnBuildsChanged is called, on the UI thread, after a Build or an Uninstall changed
 	// the saved builds, so the list can show its marks again.
 	OnBuildsChanged func()

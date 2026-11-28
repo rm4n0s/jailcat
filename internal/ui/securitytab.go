@@ -12,7 +12,7 @@ import (
 const (
 	securityTitleText     = "Security"
 	securityIntroText     = "The restrictions firejail puts on the app. A switch that is on makes the sandbox stricter."
-	securityElectronNote  = "The profile you chose leaves most of these switches off. Electron and Chromium apps (VS Code, Chrome, Slack and the like) run a sandbox of their own, and some of these switches can stop them from starting. Press Try before you build."
+	securityElectronNote  = "The profile you chose leaves most of these switches off. Electron and Chromium apps (VS Code, Chrome, Slack and the like) run a sandbox of their own, and some of these switches can stop them from starting. Press Try before you install."
 	protocolsTitleText    = "Socket types"
 	protocolsIntroText    = "The kinds of network socket the app may open."
 	protocolsSwitchText   = "Restrict socket types"

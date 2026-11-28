@@ -15,17 +15,12 @@ const (
 	FilterMenu
 	// FilterBinaries keeps the bare binaries.
 	FilterBinaries
-	// FilterBuilt keeps the apps SearchOpts.Built says yes to.
-	FilterBuilt
 )
 
 // SearchOpts are the options of [Search].
 type SearchOpts struct {
 	// ShowHidden keeps the apps whose entry has NoDisplay=true.
 	ShowHidden bool
-	// Built tells whether an app already has a build; FilterBuilt keeps those. A nil
-	// Built means none does.
-	Built func(App) bool
 }
 
 // Search returns the apps that pass filter and match query, in a new slice. An app with
@@ -40,7 +35,7 @@ func Search(apps []App, query string, filter Filter, opts SearchOpts) []App {
 		if a.NoDisplay && !opts.ShowHidden {
 			continue
 		}
-		if !passesFilter(a, filter, opts) || !matches(a, q) {
+		if !passesFilter(a, filter) || !matches(a, q) {
 			continue
 		}
 		out = append(out, a)
@@ -52,14 +47,12 @@ func Search(apps []App, query string, filter Filter, opts SearchOpts) []App {
 }
 
 // passesFilter reports whether a is in the set filter selects.
-func passesFilter(a App, filter Filter, opts SearchOpts) bool {
+func passesFilter(a App, filter Filter) bool {
 	switch filter {
 	case FilterMenu:
 		return a.Kind == KindDesktop
 	case FilterBinaries:
 		return a.Kind == KindBinary
-	case FilterBuilt:
-		return opts.Built != nil && opts.Built(a)
 	}
 	return true
 }

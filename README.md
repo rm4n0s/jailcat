@@ -24,10 +24,10 @@ Jailcat never needs root and never writes outside your own folders.
 
 ## How it works
 
-1. **Pick an app** from the list on the left. Search it by name or program, or filter menu apps, binaries, or the ones you built.
+1. **Pick an app** from the list on the left. Search it by name or program, or filter menu apps or binaries. The **Installed** tab lists every sandbox you installed, and opens one to change, rebuild or uninstall it.
 2. **Pick a profile.** Jailcat starts from firejail's own profile for that app when firejail has one (for VS Code, `code.profile`), else from firejail's `default.profile`. You can choose **None** to start from nothing, any other firejail profile, or import your own.
 3. **Change what you want**, tab by tab: the home folder and which folders the app sees (read-write, read-only or hidden), network, devices, the desktop bus, security switches, programs, limits, the launcher, and extra firejail lines. Every field shows the profile's value until you change it; a dot on a tab and a "changed" mark on a field show what you changed, and **Reset to profile** undoes it.
-4. **Preview** the files, **Try** the sandbox without installing anything, then **Build**.
+4. **Preview** the files, **Try** the sandbox without installing anything, then **Install**.
 
 A build writes four files and, if you chose one, a private home:
 

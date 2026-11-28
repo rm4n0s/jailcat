@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"path/filepath"
+	"strings"
 
 	"github.com/rm4n0s/jailcat/internal/apps"
 	"github.com/rm4n0s/jailcat/internal/firejail"
@@ -151,4 +152,39 @@ func DraftCounts(builds []store.Build) map[string]int {
 		}
 	}
 	return counts
+}
+
+// InstalledBuilds returns the builds that are installed now, in the order of builds: the
+// rows of the Installed tab (SPEC §5). They come from the database alone, so a build shows
+// there even when the scan does not find its app.
+func InstalledBuilds(builds []store.Build) []store.Build {
+	var out []store.Build
+	for _, b := range builds {
+		if isBuilt(b) {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+// appOfBuild returns the app of found that the build belongs to. When the scan did not
+// find it, found is false and the app is made from what the build stored: its kind, its
+// desktop file ID and its program (SPEC §5, "app not found").
+func appOfBuild(scanned []apps.App, b store.Build) (app apps.App, found bool) {
+	key := BuildKey(b)
+	for _, a := range scanned {
+		if AppKey(a) == key {
+			return a, true
+		}
+	}
+	bin := filepath.Clean(b.BinaryPath)
+	name := filepath.Base(bin)
+	if b.AppKind == store.AppKindBinary {
+		return apps.App{ID: name, Kind: apps.KindBinary, Name: name, Binary: bin, BinaryName: name, Terminal: true}, false
+	}
+	title := strings.TrimSuffix(b.DesktopFileID, ".desktop")
+	if title == "" {
+		title = b.SandboxName
+	}
+	return apps.App{ID: b.DesktopFileID, Kind: apps.KindDesktop, Name: title, Binary: bin, BinaryName: name}, false
 }

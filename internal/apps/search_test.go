@@ -23,7 +23,6 @@ func searchApps() []App {
 }
 
 func TestSearch(t *testing.T) {
-	built := func(a App) bool { return a.ID == "gedit.desktop" || a.ID == "node" || a.ID == "helper.desktop" }
 	tests := []struct {
 		name   string
 		query  string
@@ -59,11 +58,6 @@ func TestSearch(t *testing.T) {
 			[]string{"code.desktop", "codium.desktop", "gedit.desktop", "helper.desktop"}},
 		{"binaries filter", "", FilterBinaries, SearchOpts{}, []string{"ed", "node", "Codec"}},
 		{"binaries filter and query", "no", FilterBinaries, SearchOpts{}, []string{"node"}},
-		{"built filter", "", FilterBuilt, SearchOpts{Built: built}, []string{"gedit.desktop", "node"}},
-		{"built filter with hidden", "", FilterBuilt, SearchOpts{Built: built, ShowHidden: true},
-			[]string{"gedit.desktop", "helper.desktop", "node"}},
-		{"built filter and query", "ged", FilterBuilt, SearchOpts{Built: built}, []string{"gedit.desktop"}},
-		{"built filter without Built keeps none", "", FilterBuilt, SearchOpts{}, []string{}},
 		{"unknown filter keeps all", "", Filter(99), SearchOpts{},
 			[]string{"code.desktop", "codium.desktop", "gedit.desktop", "ed", "node", "Codec"}},
 	}

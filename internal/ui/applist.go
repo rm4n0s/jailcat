@@ -18,8 +18,8 @@ const rowExtent = 72.0
 type AppListOpts struct {
 	// Key is the key of the widget.
 	Key m.Key
-	// Builds counts the builds of each app by [AppKey] that were built ([BuildCounts]); an
-	// app with a count above zero shows a "built" chip and passes the Built filter.
+	// Builds counts the builds of each app by [AppKey] that are installed ([BuildCounts]);
+	// an app with a count above zero shows a "built" chip.
 	Builds map[string]int
 	// Drafts counts the builds that were never built ([DraftCounts]); an app that has
 	// only those shows a "draft" chip.
@@ -96,11 +96,7 @@ func (s *appListState) DidUpdateWidget(old *AppList) {
 // refilter computes the apps to draw from the search text, the filter and the switch.
 func (s *appListState) refilter() {
 	w := s.Widget()
-	builds := w.o.Builds
-	s.shown = apps.Search(w.apps, s.search.Text(), s.filter, apps.SearchOpts{
-		ShowHidden: s.showHidden,
-		Built:      func(a apps.App) bool { return builds[AppKey(a)] > 0 },
-	})
+	s.shown = apps.Search(w.apps, s.search.Text(), s.filter, apps.SearchOpts{ShowHidden: s.showHidden})
 	// Without a search, the menu apps come before the binaries, as in the mock of SPEC §5:
 	// a system has hundreds of binaries, many of which start with a symbol or a digit.
 	if s.filter == apps.FilterAll && strings.TrimSpace(s.search.Text()) == "" {
@@ -162,7 +158,8 @@ func (s *appListState) searchRow() m.Widget {
 	})
 }
 
-// filterChips are the filters All, Menu apps, Binaries and Built (SPEC §4.3).
+// filterChips are the filters All, Menu apps and Binaries (SPEC §4.3). The installed
+// builds have a tab of their own (SPEC §5).
 func (s *appListState) filterChips() m.Widget {
 	filters := []struct {
 		label  string
@@ -171,7 +168,6 @@ func (s *appListState) filterChips() m.Widget {
 		{"All", apps.FilterAll},
 		{"Menu apps", apps.FilterMenu},
 		{"Binaries", apps.FilterBinaries},
-		{"Built", apps.FilterBuilt},
 	}
 	var chips []m.Widget
 	for _, f := range filters {
@@ -220,8 +216,6 @@ func (s *appListState) body(bc m.BuildContext) m.Widget {
 		return m.NewAlign(notice(bc, w.o.Error), m.AlignOpts{Alignment: m.AlignmentTopCenter})
 	case len(w.apps) == 0:
 		return centeredText(bc, "No apps were found.")
-	case s.filter == apps.FilterBuilt && strings.TrimSpace(s.search.Text()) == "":
-		return centeredText(bc, "You have not built any sandboxes yet.")
 	}
 	return centeredText(bc, "No apps match.")
 }

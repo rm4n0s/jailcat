@@ -45,6 +45,8 @@ type buildSystem struct {
 	store   *store.Store
 	app     apps.App
 	logs    *syncBuffer
+	// dbPath is the file of the database.
+	dbPath string
 }
 
 func newBuildSystem(t *testing.T) buildSystem {
@@ -54,7 +56,8 @@ func newBuildSystem(t *testing.T) buildSystem {
 	writeFile(t, filepath.Join(sys.root, "bin", "firejail"), scriptFJ, 0o755)
 	t.Setenv("FAKE_PIDFILE", filepath.Join(sys.root, "fake.pid"))
 	logs := &syncBuffer{}
-	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "jailcat.db"))
+	dbPath := filepath.Join(t.TempDir(), "jailcat.db")
+	st, err := store.Open(context.Background(), dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +80,7 @@ func newBuildSystem(t *testing.T) buildSystem {
 	if app.ID == "" {
 		t.Fatal("the fixture app is not found")
 	}
-	return buildSystem{sys: sys, backend: b, store: st, app: app, logs: logs}
+	return buildSystem{sys: sys, backend: b, store: st, app: app, logs: logs, dbPath: dbPath}
 }
 
 // editor opens the editor of a new build of the app, or of the stored build.

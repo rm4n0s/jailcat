@@ -75,31 +75,6 @@ func (w *AppRow) Build(bc m.BuildContext) m.Widget {
 	if w.o.BaseGone {
 		specs = append(specs, badgeSpec{baseMissingText, scheme.ErrorContainer(), scheme.OnErrorContainer()})
 	}
-	// The row has a fixed height: three chips or more are drawn thinner to fit.
-	var badges []m.Widget
-	for _, b := range specs {
-		if len(specs) > 2 {
-			badges = append(badges, denseBadge(bc, b.text, b.background, b.foreground))
-		} else {
-			badges = append(badges, badge(bc, b.text, b.background, b.foreground))
-		}
-	}
-	var trailing m.Widget
-	if len(badges) > 0 {
-		var spaced []m.Widget
-		for i, b := range badges {
-			if i > 0 {
-				spaced = append(spaced, m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(4.0)}))
-			}
-			spaced = append(spaced, b)
-		}
-		trailing = m.NewColumn(spaced, m.ColumnOpts{
-			MainAxisAlignment:  m.MainAxisAlignmentCenter,
-			MainAxisSize:       m.MainAxisSizeMin,
-			CrossAxisAlignment: m.CrossAxisAlignmentEnd,
-		})
-	}
-
 	onTap := w.o.OnTap
 	if app.AlreadySandboxed {
 		onTap = nil
@@ -108,7 +83,7 @@ func (w *AppRow) Build(bc m.BuildContext) m.Widget {
 		Leading:           NewAppIcon(w.backend, app),
 		Title:             m.NewText(app.Name, m.TextOpts{MaxLines: m.Some(1), Overflow: m.TextOverflowEllipsis}),
 		Subtitle:          m.NewText(secondLine(app), m.TextOpts{MaxLines: m.Some(1), Overflow: m.TextOverflowEllipsis}),
-		Trailing:          trailing,
+		Trailing:          badgeColumn(bc, specs),
 		Selected:          w.o.Selected,
 		SelectedTileColor: m.Some(scheme.SecondaryContainer()),
 		SelectedColor:     m.Some(scheme.OnSecondaryContainer()),
@@ -139,6 +114,30 @@ func secondLine(app apps.App) string {
 		return app.Comment
 	}
 	return app.BinaryName
+}
+
+// badgeColumn stacks the chips of a row, or is nil when there are none. The row has a
+// fixed height: three chips or more are drawn thinner to fit.
+func badgeColumn(bc m.BuildContext, specs []badgeSpec) m.Widget {
+	if len(specs) == 0 {
+		return nil
+	}
+	var spaced []m.Widget
+	for i, b := range specs {
+		if i > 0 {
+			spaced = append(spaced, m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(4.0)}))
+		}
+		if len(specs) > 2 {
+			spaced = append(spaced, denseBadge(bc, b.text, b.background, b.foreground))
+		} else {
+			spaced = append(spaced, badge(bc, b.text, b.background, b.foreground))
+		}
+	}
+	return m.NewColumn(spaced, m.ColumnOpts{
+		MainAxisAlignment:  m.MainAxisAlignmentCenter,
+		MainAxisSize:       m.MainAxisSizeMin,
+		CrossAxisAlignment: m.CrossAxisAlignmentEnd,
+	})
 }
 
 // badge is a small rounded label.

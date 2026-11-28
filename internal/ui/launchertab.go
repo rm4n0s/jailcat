@@ -344,7 +344,7 @@ func (s *launcherTabState) nameSection(bc m.BuildContext, e *Editor, final firej
 			mutedText(bc, privateHomeFollowsText+displayPlainPath(e.PrivateHomePath(), e.home)+".", m.TextOpts{Key: m.NewValueKey("note:private-home")})))
 	}
 	if old := e.RenamedFrom(); old != "" {
-		out = append(out, infoNote(bc, "This build is installed as "+old+". Build will remove its files and install the build as "+final.SandboxName+".", m.NewValueKey("note:rename")))
+		out = append(out, infoNote(bc, "This build is installed as "+old+". Install will remove its files and install the build as "+final.SandboxName+".", m.NewValueKey("note:rename")))
 	}
 	return out
 }

@@ -14,7 +14,7 @@ import (
 // Texts of the Extra rules tab the user reads (SPEC §7.9).
 const (
 	extraTitleText     = "Extra rules"
-	extraIntroText     = "Firejail profile lines of your own, one in each row, written after the settings of the other tabs. For example: ignore nosound, noblacklist /mnt or env EDITOR=vim. A line a setting covers is better changed in its tab. Rows with errors stop Try and Build."
+	extraIntroText     = "Firejail profile lines of your own, one in each row, written after the settings of the other tabs. For example: ignore nosound, noblacklist /mnt or env EDITOR=vim. A line a setting covers is better changed in its tab. Rows with errors stop Try and Install."
 	baseTitleText      = "From the base profile"
 	baseIntroText      = "The lines of the base profile and the files it includes that no setting covers. You cannot edit them here. They change when firejail is updated, in your own .local files, or with ignore and noblacklist rows above."
 	baseNoProfileText  = "There is no base profile, so there are no lines to list."

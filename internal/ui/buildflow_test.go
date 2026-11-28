@@ -292,7 +292,7 @@ func TestBuildFailure(t *testing.T) {
 	}{
 		{"the name is taken", errors.New("SandboxNameTaken", "another build has this sandbox name"), "Another build already has this sandbox name", "SandboxNameTaken"},
 		{"files remain in the way", errors.New("ConflictsRemain", "some targets are taken"), "Some files are in the way", "ConflictsRemain"},
-		{"anything else", errors.New("FileWriteFailed", "the disk is full", "path", "/x"), "Jailcat could not build this sandbox: the disk is full.", "FileWriteFailed"},
+		{"anything else", errors.New("FileWriteFailed", "the disk is full", "path", "/x"), "Jailcat could not install this sandbox: the disk is full.", "FileWriteFailed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -442,7 +442,7 @@ func TestConflictsDialog(t *testing.T) {
 				t.Errorf("the explanation of a file Jailcat will not overwrite is shown = %v", got)
 			}
 			if p.enabled("conflict:build") {
-				t.Error("Overwrite and build works before anything is ticked")
+				t.Error("Overwrite and install works before anything is ticked")
 			}
 			if len(p.backend.buildAsks) != 0 {
 				t.Fatal("Build ran before the conflict was dealt with")
@@ -458,7 +458,7 @@ func TestConflictsDialog(t *testing.T) {
 			}
 			p.tap("conflict:overwrite:0")
 			if !p.enabled("conflict:build") {
-				t.Fatal("Overwrite and build does not work after the file is ticked")
+				t.Fatal("Overwrite and install does not work after the file is ticked")
 			}
 			p.tap("conflict:build")
 			o := p.waitOutcome()

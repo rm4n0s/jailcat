@@ -4,7 +4,7 @@ This is the source of truth for what Jailcat does (see CLAUDE.md). Sections are 
 
 ## §1 Goal
 
-Jailcat is a desktop GUI that makes firejail sandboxes for the applications on a Linux system. The user picks an application or a binary, chooses what its sandbox allows, and presses **Build**. Jailcat installs a sandboxed copy of the app under a new name, `firejail-<app>`, that starts from the application menu and from bash. Every build is kept in a database, so it can be opened, changed, rebuilt and uninstalled later.
+Jailcat is a desktop GUI that makes firejail sandboxes for the applications on a Linux system. The user picks an application or a binary, chooses what its sandbox allows, and presses **Install**. Jailcat builds and installs a sandboxed copy of the app under a new name, `firejail-<app>`, that starts from the application menu and from bash. Every build is kept in a database, so it can be opened, changed, rebuilt and uninstalled later.
 
 A sandbox that Jailcat built needs only firejail to run: it keeps working when Jailcat is closed or removed.
 
@@ -28,7 +28,7 @@ A sandbox that Jailcat built needs only firejail to run: it keeps working when J
 ## §3 Platform, dependencies and folders
 
 - Linux only. Go 1.27. UI: Glutter (`github.com/rm4n0s/glutter`, v1.9.0 or newer: the first version with the `svg` package). Storage: GORM (`gorm.io/gorm`) with `gorm.io/driver/sqlite` (needs cgo). Errors: `github.com/rm4n0s/errors`. The rules for dependencies are in CLAUDE.md
-- Firejail 0.9.80 is the version Jailcat is developed against. Jailcat reads `firejail --version` at start; without firejail it still opens, shows a banner, and disables Try and Build
+- Firejail 0.9.80 is the version Jailcat is developed against. Jailcat reads `firejail --version` at start; without firejail it still opens, shows a banner, and disables Try and Install
 - Glutter app ID: `io.github.rm4n0s.jailcat`
 
 ### §3.1 Folders
@@ -77,7 +77,7 @@ Both files are written through a temporary file renamed over the target, the ico
 - Binaries are listed with a terminal icon and their name
 
 ### §4.3 Search
-One search box matches name, generic name, keywords, binary name and binary path, case-insensitive, by substring. Results put matches at the start of the name first. With no search text, **All** lists the menu apps before the binaries. Filters: **All**, **Menu apps**, **Binaries**, **Built**.
+One search box matches name, generic name, keywords, binary name and binary path, case-insensitive, by substring. Results put matches at the start of the name first. With no search text, **All** lists the menu apps before the binaries. Filters: **All**, **Menu apps**, **Binaries**. The installed builds are not a filter: they have their own tab (§5).
 
 Discovery runs off the UI thread at start and again on "Refresh". It does not watch folders.
 
@@ -85,8 +85,9 @@ Discovery runs off the UI thread at start and again on "Refresh". It does not wa
 
 ```
 ┌────────────────────────┬───────────────────────────────────────────────────┐
-│ [Search apps…        ] │ (build editor, §6, or an empty state)             │
-│ All Menu Binaries Built│                                                   │
+│  Apps  │ Installed (3) │ (build editor, §6, or an empty state)             │
+│ [Search apps…     ] [⟳]│                                                   │
+│ All  Menu apps Binaries│                                                   │
 │ ────────────────────── │                                                   │
 │ [ic] Visual Studio Code│                                                   │
 │      code      ● built │                                                   │
@@ -94,11 +95,21 @@ Discovery runs off the UI thread at start and again on "Refresh". It does not wa
 │ [>_] curl              │                                                   │
 │ …                      │                                                   │
 └────────────────────────┴───────────────────────────────────────────────────┘
+
+Installed tab:
+│  Apps  │ Installed (3) │
+│ [ic] Visual Studio Code│
+│      firejail-code     │
+│ [>_] tool              │
+│      firejail-tool  app not found │
 ```
 
-- Left: the app list with search and filters. A built app shows "built" and the number of builds
-- Selecting an app with no build opens a new build in the editor. Selecting a built app opens its build, or a chooser if it has several, with "New build"
-- Unsaved changes in the editor are kept in the database as a draft when another app is selected or the window closes (§12); a draft is not installed until Build. A new build with changes is stored (never built, not installed) so its draft has a row; a build that was never built shows a "draft" chip in the list instead of "built", and only built builds pass the **Built** filter
+- Left: two tabs. **Apps** is the app list with search and filters (§4.3); a built app shows "built" and the number of builds. **Installed** lists every build that is installed now (built and not uninstalled, §13.2), one row per build, ordered by sandbox name: the app's icon and name, the sandbox name, and the marks "firejail updated" and "base profile missing" (§13.3). The tab's label carries the number of installed builds
+- The Installed tab is read from the database alone, not from the scan, so every installed build shows there after a restart even when the scan does not find its app (a binary in a folder that is not on the `$PATH` Jailcat was started with, a hidden or removed desktop entry, a failed scan). Such a row shows "app not found"
+- The two tabs keep their state: switching tabs keeps the search, the filter and the "Show hidden apps" switch of the Apps tab
+- Selecting an app with no build opens a new build in the editor. Selecting a built app opens its build, or a chooser if it has several, with "New build". Selecting a row of the Installed tab opens that build at once
+- A build whose app is not found opens with an app made from what the build stored (its kind, desktop file ID and program path). The editor says the app can't be found; Try and Install are disabled (a rebuild would lose what came from the app's desktop entry), Preview and Uninstall work. A new scan does not close that editor
+- Unsaved changes in the editor are kept in the database as a draft when another app or build is selected or the window closes (§12); a draft is not installed until Install. A new build with changes is stored (never built, not installed) so its draft has a row; a build that was never built shows a "draft" chip in the Apps list instead of "built", and is not in the Installed tab
 
 ## §6 Build editor
 
@@ -111,7 +122,7 @@ Discovery runs off the UI thread at start and again on "Refresh". It does not wa
 ├──────────────────────────────────────────────────────────────────────┤
 │ (the selected tab's form, §7)                                        │
 ├──────────────────────────────────────────────────────────────────────┤
-│                  [Uninstall]          [Preview]  [Try]  [Build]      │
+│                  [Uninstall]          [Preview]  [Try]  [Install]    │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -384,7 +395,7 @@ Made from a 64-bit seed stored in the build, so a rebuild gives the same icon; *
 ### §10.4 Icons inside Jailcat
 Jailcat's window draws icons with Glutter's `svg` package (v1.9.0): `svg.NewSvgPictureFile` for an SVG icon file (an app's icon, a build's installed icon) and `svg.NewSvgPictureMemory` for an icon not yet written (the editor's header while the build is being edited). PNG icons are drawn with Glutter's image widgets. An icon that cannot be found or drawn shows a generic app icon (or a terminal icon for a binary); the error goes to the log. One `svg.Cache` (`svg.NewSvgCacheScope` at the root of the app) keeps the app list's icons from being parsed again while scrolling.
 
-## §11 Preview, Try and Build
+## §11 Preview, Try and Install
 
 ### §11.1 Preview
 A dialog with read-only tabs: Profile, Launcher, Desktop entry. Lines that come from overrides and Extra rules are highlighted.
@@ -393,7 +404,9 @@ A dialog with read-only tabs: Profile, Launcher, Desktop entry. Lines that come 
 - Writes the profile to `<cache>/try/<sandbox name>.profile` and runs `firejail --profile=<that file> --name=jailcat-try-<sandbox name> -- <binary> <extra arguments>` off the UI thread. Nothing is installed and the database is not changed (a private home folder and the VS Code data folder with its links are created if the build needs them). The VS Code data folder is the build's own, so a Try and the installed build share it
 - A panel shows firejail's output as it comes, and a **Stop** button (`firejail --shutdown=jailcat-try-<sandbox name>`). Closing Jailcat stops a running Try
 
-### §11.3 Build
+### §11.3 Build (the Install button)
+The button is labelled **Install**; this spec calls what it does Build, as in "at Build" and "the last Build".
+
 1. Validate the settings and Extra rules; resolve firejail's and the binary's paths
 2. Check the targets (§9.5)
 3. Write the profile, the launcher, the icon, the desktop entry; create the private home folder and the VS Code data folder (with its links, §7.1) if needed
@@ -440,7 +453,7 @@ One SQLite file (§3.1), opened in `cmd/jailcat`, used only through `internal/st
 Opening a build computes base values from the base profile as it is now, then applies the stored overrides. Build regenerates every file from the database (§11.3).
 
 ### §13.2 Uninstall
-Removes every recorded file of the build whose SHA-256 still matches; a file that was edited since is listed and left in place unless the user confirms. The private home folder is removed only if the user ticks "Also delete its private home" (off by default), and the VS Code data folder only if the user ticks "Also delete its VS Code data" (off by default). Then the build is removed from the database, or kept as "not installed" if the user chooses **Keep settings**; a build kept that way shows in the list as a draft (§5), not as built.
+Removes every recorded file of the build whose SHA-256 still matches; a file that was edited since is listed and left in place unless the user confirms. The private home folder is removed only if the user ticks "Also delete its private home" (off by default), and the VS Code data folder only if the user ticks "Also delete its VS Code data" (off by default). Then the build is removed from the database, or kept as "not installed" if the user chooses **Keep settings**; a build kept that way shows in the Apps list as a draft (§5), not as built, and leaves the Installed tab.
 
 ### §13.3 Firejail updates
 A build includes its base profile by path, so firejail's fixes reach the sandbox at its next start without a rebuild. If the base profile file is gone, the build is marked "base profile missing" and its editor asks for another one. When the firejail version differs from the build's `FirejailVersion`, the build list shows "firejail updated" and Extra rules are checked again.

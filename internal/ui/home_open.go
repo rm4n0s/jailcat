@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/rm4n0s/jailcat/internal/apps"
 	"github.com/rm4n0s/jailcat/internal/store"
@@ -18,7 +19,7 @@ func (s *homeState) selectApp(app apps.App) {
 	if s.editor != nil {
 		plan = s.editor.DraftPlan()
 	}
-	s.selected = &app
+	s.selected, s.appMissing, s.openingBuild = &app, false, 0
 	s.editor, s.openErr, s.notice = nil, "", ""
 	s.beginOpening()
 	gen := s.openGen
@@ -30,27 +31,11 @@ func (s *homeState) selectApp(app apps.App) {
 	backend, logger := s.Widget().backend, s.Widget().logger
 	s.Go(func(ctx context.Context) {
 		defer close(done)
-		if wait != nil {
-			select {
-			case <-wait:
-			case <-ctx.Done():
-				return
-			}
+		saveErr, ok := keepDraft(ctx, backend, logger, wait, plan)
+		if !ok {
+			return
 		}
-		var saveErr error
-		if plan.Action != DraftNothing {
-			// The draft is written even when the user has moved on to a third app.
-			if saveErr = plan.Run(ctx, backend); saveErr != nil {
-				logger.Error("keeping the draft failed", "app", app.ID, "err", saveErr)
-			}
-		}
-		all, listErr := backend.ListBuilds(ctx)
-		var missing map[string]bool
-		if listErr != nil {
-			logger.Error("reading the builds failed", "err", listErr)
-		} else {
-			missing = missingBaseApps(ctx, backend, all)
-		}
+		all, missing, listErr := readBuilds(ctx, backend, logger)
 		builds, err := backend.BuildsForApp(openCtx, app)
 		if openCtx.Err() != nil || ctx.Err() != nil {
 			return
@@ -83,6 +68,98 @@ func (s *homeState) selectApp(app apps.App) {
 			}
 		})
 	})
+}
+
+// selectBuild is the user picking a build of the Installed tab (SPEC §5): like
+// [homeState.selectApp], but the build is opened at once, without asking which one. found
+// is false when the scan did not find the build's app: app is then made from the build,
+// and the editor can uninstall the build but not try or install it. It runs on the UI
+// thread.
+func (s *homeState) selectBuild(b store.Build, app apps.App, found bool) {
+	if (s.editor != nil && s.editor.Build().ID == b.ID) || (s.opening && s.openingBuild == b.ID) {
+		return
+	}
+	var plan DraftPlan
+	if s.editor != nil {
+		plan = s.editor.DraftPlan()
+	}
+	s.selected, s.appMissing, s.openingBuild = &app, !found, b.ID
+	s.editor, s.openErr, s.notice = nil, "", ""
+	s.beginOpening()
+	gen := s.openGen
+
+	wait := s.lastSave
+	done := make(chan struct{})
+	s.lastSave = done
+	backend, logger := s.Widget().backend, s.Widget().logger
+	s.Go(func(ctx context.Context) {
+		defer close(done)
+		saveErr, ok := keepDraft(ctx, backend, logger, wait, plan)
+		if !ok {
+			return
+		}
+		// The build is read again: the draft just kept may be its own.
+		all, missing, listErr := readBuilds(ctx, backend, logger)
+		if ctx.Err() != nil {
+			return
+		}
+		var stored *store.Build
+		for i := range all {
+			if all[i].ID == b.ID {
+				stored = &all[i]
+			}
+		}
+		s.SetState(func() {
+			if listErr == nil {
+				s.setBuilds(all, missing)
+				s.revision++
+			}
+			if saveErr != nil {
+				s.notice = draftFailedText
+			}
+			if s.openGen != gen {
+				return
+			}
+			if stored == nil {
+				// The builds could not be read, or this one is gone since.
+				s.opening, s.openErr = false, openFailedText
+				return
+			}
+			s.loadEditor(app, stored, gen)
+		})
+	})
+}
+
+// keepDraft waits until the draft being written is done (wait, nil for none), then
+// writes the draft of plan. A draft that cannot be written is logged and its error
+// returned. ok is false when ctx ended while it waited. It runs off the UI thread.
+func keepDraft(ctx context.Context, backend Backend, logger *slog.Logger, wait <-chan struct{}, plan DraftPlan) (saveErr error, ok bool) {
+	if wait != nil {
+		select {
+		case <-wait:
+		case <-ctx.Done():
+			return nil, false
+		}
+	}
+	if plan.Action == DraftNothing {
+		return nil, true
+	}
+	// The draft is written even when the user has moved on to a third app.
+	if saveErr = plan.Run(ctx, backend); saveErr != nil {
+		logger.Error("keeping the draft failed", "err", saveErr)
+	}
+	return saveErr, true
+}
+
+// readBuilds reads every build and looks for the ones whose base profile is gone. A
+// failure is logged and returned. It runs off the UI thread.
+func readBuilds(ctx context.Context, backend Backend, logger *slog.Logger) ([]store.Build, map[int64]bool, error) {
+	all, err := backend.ListBuilds(ctx)
+	if err != nil {
+		logger.Error("reading the builds failed", "err", err)
+		return nil, nil, err
+	}
+	return all, missingBaseBuilds(ctx, backend, all), nil
 }
 
 // beginOpening starts a new opening: the answer of the one that ran is dropped.

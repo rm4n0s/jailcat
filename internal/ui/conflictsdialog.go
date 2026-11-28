@@ -33,9 +33,9 @@ type ConflictAnswer struct {
 // Texts of the conflicts dialog (SPEC §9.5).
 const (
 	conflictsTitleText     = "Some files are in the way"
-	conflictsIntroText     = "Build writes nothing until every file below is dealt with."
-	conflictsForeignText   = "Jailcat will not overwrite a file it did not make. Choose another sandbox name, or move that file away yourself and build again."
-	conflictsOverwriteText = "Overwrite and build"
+	conflictsIntroText     = "Install writes nothing until every file below is dealt with."
+	conflictsForeignText   = "Jailcat will not overwrite a file it did not make. Choose another sandbox name, or move that file away yourself and install again."
+	conflictsOverwriteText = "Overwrite and install"
 	conflictsRenameText    = "Choose another sandbox name"
 	conflictsOverwriteBox  = "Overwrite this file"
 	conflictsDialogWidth   = 640.0

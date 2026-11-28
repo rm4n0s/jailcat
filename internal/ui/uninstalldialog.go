@@ -37,7 +37,7 @@ const (
 	uninstallHomeText        = "Also delete its private home"
 	uninstallAppDataText     = "Also delete its VS Code data"
 	uninstallKeepText        = "Keep its settings in Jailcat"
-	uninstallKeepHelp        = "The build stays in the list as not installed, so you can build it again."
+	uninstallKeepHelp        = "The build stays in the list as not installed, so you can install it again."
 	uninstallConfirmText     = "Uninstall"
 	uninstallKeptTitle       = "Some files were changed"
 	uninstallKeptText        = "These files were changed since Jailcat wrote them, so Jailcat left them where they are:"

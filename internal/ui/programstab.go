@@ -17,7 +17,7 @@ const (
 	binSwitchText     = "Only these programs"
 	binOffText        = "Off: the app sees every program of the system."
 	binOnText         = "The app sees only the programs in the list, and its own. Names, not paths: git, not /usr/bin/git."
-	binCheckNoteText  = "The check after Build runs with this switched off, so a missing program does not stop it. Press Try to see whether the app works."
+	binCheckNoteText  = "The check after Install runs with this switched off, so a missing program does not stop it. Press Try to see whether the app works."
 	binEmptyText      = "No program yet: with an empty list the switch does nothing."
 	binFieldLabel     = "Program"
 	binFieldHint      = "git"

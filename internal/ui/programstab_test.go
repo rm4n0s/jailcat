@@ -133,7 +133,7 @@ func TestProgramsTabBinNote(t *testing.T) {
 		t.Fatal("the note about the check shows while the list is off")
 	}
 	p.tap("toggle:private_bin")
-	if !p.ts.Exists(key("note:bin")) || !p.ts.Exists(gluttertest.ByTextContaining("check after Build")) {
+	if !p.ts.Exists(key("note:bin")) || !p.ts.Exists(gluttertest.ByTextContaining("check after Install")) {
 		t.Error("the note about the build check is missing")
 	}
 }

@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/glutter/gluttertest"
@@ -10,6 +11,7 @@ import (
 	"github.com/rm4n0s/glutter/svg"
 
 	"github.com/rm4n0s/jailcat/internal/apps"
+	"github.com/rm4n0s/jailcat/internal/store"
 )
 
 func TestListShowsRows(t *testing.T) {
@@ -82,7 +84,6 @@ func TestFilters(t *testing.T) {
 		{"Menu apps", apps.FilterMenu, []string{"Archive Manager", "Calculator", "Files", "Firefox", "GIMP",
 			"LibreOffice Writer", "No Icon", "Old Tool", "Slack", "Terminal", "Visual Studio Code"}},
 		{"Binaries", apps.FilterBinaries, []string{"curl", "htop", "wget"}},
-		{"Built", apps.FilterBuilt, []string{"Firefox", "Visual Studio Code"}},
 		{"All", apps.FilterAll, []string{"Archive Manager", "Calculator", "Files", "Firefox", "GIMP", "LibreOffice Writer", "No Icon",
 			"Old Tool", "Slack", "Terminal", "Visual Studio Code", "curl", "htop", "wget"}},
 	}
@@ -107,29 +108,20 @@ func TestFilters(t *testing.T) {
 	}
 }
 
-func TestBuiltFilterWithoutBuilds(t *testing.T) {
-	backend := fixtureBackend(t)
-	backend.builds = nil
-	p := newPage(t, backend)
-	p.ready()
-	p.ts.Tap(gluttertest.ByText("Built"))
-	p.ts.Pump()
-	if len(p.names()) != 0 || !p.ts.Exists(gluttertest.ByText("You have not built any sandboxes yet.")) {
-		t.Errorf("names = %q, and the text is missing", p.names())
-	}
-}
-
 func TestBuiltChips(t *testing.T) {
-	p := newPage(t, fixtureBackend(t))
-	p.ready()
-	p.ts.Tap(gluttertest.ByText("Built"))
-	p.ts.Pump()
 	// Firefox has two builds and Visual Studio Code one.
-	if n := p.ts.Count(gluttertest.ByText("built ×2")); n != 1 {
-		t.Errorf("\"built ×2\" is shown %d times, want 1", n)
+	tests := []struct{ app, chip string }{
+		{"Firefox", "built ×2"},
+		{"Visual Studio Code", "built"},
 	}
-	if n := p.ts.Count(gluttertest.ByText("built")); n != 1 {
-		t.Errorf("\"built\" is shown %d times, want 1", n)
+	for _, tt := range tests {
+		t.Run(tt.app, func(t *testing.T) {
+			p := newPage(t, fixtureBackend(t))
+			p.ready()
+			if !p.rowHas(tt.app, tt.chip) {
+				t.Errorf("the row of %s does not show %q", tt.app, tt.chip)
+			}
+		})
 	}
 }
 
@@ -471,4 +463,19 @@ func TestGoldenHomeScanError(t *testing.T) {
 	p := newPage(t, backend)
 	p.ready()
 	p.golden("home-scan-error", "")
+}
+
+func TestGoldenHomeInstalled(t *testing.T) {
+	backend := fixtureBackend(t)
+	built := time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)
+	backend.builds[2].FirejailVersion = "0.9.72"
+	// A build of a binary that is not on $PATH any more.
+	backend.builds = append(backend.builds, store.Build{ID: 9, SandboxName: "firejail-tool", AppKind: store.AppKindBinary,
+		BinaryPath: "/home/u/go/bin/tool", BuiltAt: &built, Installed: true, FirejailVersion: "0.9.80"})
+	p := newPage(t, backend)
+	p.ready()
+	p.openInstalled()
+	p.tap("build:firejail-firefox-2")
+	p.editorReady()
+	p.golden("home-installed", "")
 }

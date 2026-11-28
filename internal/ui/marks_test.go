@@ -119,13 +119,21 @@ func TestBaseProfileMissingMark(t *testing.T) {
 func TestMarksOnlyForBuildsThatAreThere(t *testing.T) {
 	backend := fixtureBackend(t)
 	var gone, updated []store.Build
-	gone = append(gone, store.Build{AppKind: store.AppKindDesktop, DesktopFileID: "a.desktop", BaseProfile: "/nope/x.profile"})
+	gone = append(gone,
+		store.Build{ID: 7, AppKind: store.AppKindDesktop, DesktopFileID: "a.desktop", BaseProfile: "/nope/x.profile"},
+		// Base None is never missing.
+		store.Build{ID: 8, AppKind: store.AppKindDesktop, DesktopFileID: "b.desktop"},
+	)
 	updated = append(updated,
 		store.Build{AppKind: store.AppKindDesktop, DesktopFileID: "a.desktop", Installed: true, FirejailVersion: "0.9.72"},
 		// Not installed any more: nothing to refresh.
 		store.Build{AppKind: store.AppKindDesktop, DesktopFileID: "b.desktop", FirejailVersion: "0.9.72"},
 	)
-	if got := missingBaseApps(t.Context(), backend, gone); !got["desktop:a.desktop"] || len(got) != 1 {
+	missing := missingBaseBuilds(t.Context(), backend, gone)
+	if !missing[7] || len(missing) != 1 {
+		t.Errorf("missingBaseBuilds = %v", missing)
+	}
+	if got := missingBaseApps(gone, missing); !got["desktop:a.desktop"] || len(got) != 1 {
 		t.Errorf("missingBaseApps = %v", got)
 	}
 	if got := updatedApps(updated, "0.9.80"); !got["desktop:a.desktop"] || len(got) != 1 {

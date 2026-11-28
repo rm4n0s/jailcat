@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	m "github.com/rm4n0s/glutter/material"
 	"github.com/rm4n0s/glutter/svg"
@@ -19,7 +20,7 @@ const listWidth = 360.0
 // Texts the user reads. They are constants so the tests and the screens agree.
 const (
 	// firejailMissingText is the banner shown when firejail is not installed (SPEC §3).
-	firejailMissingText = "firejail is not installed: Jailcat can't try or build sandboxes. Install it with your package manager."
+	firejailMissingText = "firejail is not installed: Jailcat can't try or install sandboxes. Install it with your package manager."
 	// scanFailedText is what the user reads when the scan of the apps failed; the error
 	// itself goes to the log.
 	scanFailedText = "Jailcat could not read the list of apps. Press Refresh to try again."
@@ -34,6 +35,14 @@ const (
 	// draftFailedText is what the user reads when the unsaved changes of the editor could
 	// not be kept.
 	draftFailedText = "Jailcat could not keep your unsaved changes."
+	// appMissingText is shown over the editor of a build whose app the scan did not find.
+	appMissingText = "Jailcat can't find the app of this sandbox any more, so it can't try or install it again. You can still uninstall it."
+)
+
+// The tabs of the left pane (SPEC §5).
+const (
+	tabApps = iota
+	tabInstalled
 )
 
 // HomePage is the main window (SPEC §5): the app list on the left, the build editor
@@ -65,9 +74,14 @@ type homeState struct {
 	drafts   map[string]int
 	revision int
 	// allBuilds are the builds the counts were made from; missingBase holds the apps with a
-	// build whose base profile is gone (SPEC §13.3).
+	// build whose base profile is gone (SPEC §13.3), and baseGone those builds by ID.
 	allBuilds   []store.Build
 	missingBase map[string]bool
+	baseGone    map[int64]bool
+	// buildsRead is true once the builds were read, or failed to be, the first time.
+	buildsRead bool
+	// leftTab is the tab of the left pane on screen: tabApps or tabInstalled.
+	leftTab int
 	// loading is true while a scan runs; scanErr and buildsErr are the messages for the
 	// user when the last scan or the read of the builds failed.
 	loading   bool
@@ -80,8 +94,12 @@ type homeState struct {
 	// firejail is what the backend found; known says it answered.
 	firejail FirejailInfo
 	known    bool
-	// selected is the app the user picked, nil for none.
-	selected *apps.App
+	// selected is the app the user picked, nil for none. appMissing is true when it was
+	// made from a build of the Installed tab whose app the scan did not find; openingBuild
+	// is the ID of the build picked in the Installed tab, 0 when an app was picked.
+	selected     *apps.App
+	appMissing   bool
+	openingBuild int64
 	// editor is the editor of the selected app, nil while it is being opened.
 	editor *Editor
 	// opening is true while the editor is being prepared; openErr is the message for the
@@ -182,14 +200,12 @@ func (s *homeState) startScan() {
 	backend, logger := s.Widget().backend, s.Widget().logger
 	s.Go(func(context.Context) {
 		res, scanErr := backend.ScanApps(ctx)
-		var builds []store.Build
-		var buildsErr error
-		var missing map[string]bool
-		if scanErr == nil {
-			builds, buildsErr = backend.ListBuilds(ctx)
-			if buildsErr == nil {
-				missing = missingBaseApps(ctx, backend, builds)
-			}
+		// The builds are read even when the scan fails: the Installed tab lists them from
+		// the database alone (SPEC §5).
+		builds, buildsErr := backend.ListBuilds(ctx)
+		var missing map[int64]bool
+		if buildsErr == nil {
+			missing = missingBaseBuilds(ctx, backend, builds)
 		}
 		if ctx.Err() != nil {
 			// Replaced by a newer scan, or the window is closing.
@@ -206,14 +222,17 @@ func (s *homeState) startScan() {
 				return
 			}
 			s.loading = false
+			s.buildsRead = true
 			s.scanErr, s.buildsErr = "", ""
+			if buildsErr != nil {
+				s.buildsErr = buildsFailedText
+				builds, missing = nil, nil
+			}
+			s.setBuilds(builds, missing)
 			if scanErr != nil {
 				s.scanErr = scanFailedText
 			} else {
-				s.setApps(res.Apps, builds, missing)
-			}
-			if buildsErr != nil {
-				s.buildsErr = buildsFailedText
+				s.setApps(res.Apps)
 			}
 			s.revision++
 		})
@@ -221,10 +240,11 @@ func (s *homeState) startScan() {
 }
 
 // setApps stores the result of a scan and keeps the selection if the app is still there.
-func (s *homeState) setApps(found []apps.App, builds []store.Build, missing map[string]bool) {
+// A build opened from the Installed tab whose app was not found keeps its editor: the
+// build is still installed.
+func (s *homeState) setApps(found []apps.App) {
 	s.apps = found
-	s.setBuilds(builds, missing)
-	if s.selected == nil {
+	if s.selected == nil || s.appMissing {
 		return
 	}
 	key := AppKey(*s.selected)
@@ -237,14 +257,15 @@ func (s *homeState) setApps(found []apps.App, builds []store.Build, missing map[
 	}
 	if s.selected == nil {
 		// The app is gone: so is its editor.
-		s.editor, s.opening, s.openErr = nil, false, ""
+		s.editor, s.opening, s.openErr, s.openingBuild = nil, false, "", 0
 		s.openGen++
 	}
 }
 
-// setBuilds stores the builds the list marks come from.
-func (s *homeState) setBuilds(builds []store.Build, missing map[string]bool) {
-	s.allBuilds, s.missingBase = builds, missing
+// setBuilds stores the builds the list marks and the Installed tab come from. missing
+// holds the builds whose base profile is gone ([missingBaseBuilds]).
+func (s *homeState) setBuilds(builds []store.Build, missing map[int64]bool) {
+	s.allBuilds, s.baseGone, s.missingBase = builds, missing, missingBaseApps(builds, missing)
 	s.builds, s.drafts = BuildCounts(builds), DraftCounts(builds)
 }
 
@@ -260,7 +281,7 @@ func (s *homeState) refreshBuilds() {
 			}
 			return
 		}
-		missing := missingBaseApps(ctx, backend, all)
+		missing := missingBaseBuilds(ctx, backend, all)
 		if ctx.Err() != nil {
 			return
 		}
@@ -275,6 +296,7 @@ func (s *homeState) refreshBuilds() {
 func (s *homeState) uninstalled() {
 	s.SetState(func() {
 		s.selected, s.editor, s.opening, s.openErr = nil, nil, false, ""
+		s.appMissing, s.openingBuild = false, 0
 		s.openGen++
 	})
 }
@@ -329,7 +351,7 @@ func (s *homeState) Build(bc m.BuildContext) m.Widget {
 		OnRefresh: s.refresh,
 	})
 	panes := m.NewRow([]m.Widget{
-		m.NewSizedBox(list, m.SizedBoxOpts{Width: m.Some(listWidth)}),
+		m.NewSizedBox(s.leftPane(list), m.SizedBoxOpts{Width: m.Some(listWidth)}),
 		m.NewVerticalDivider(m.VerticalDividerOpts{Width: m.Some(1.0)}),
 		m.NewExpanded(s.rightPane(bc)),
 	})
@@ -368,16 +390,68 @@ func (s *homeState) rightPane(bc m.BuildContext) m.Widget {
 			FirejailMissing: s.known && s.firejail.Missing,
 			OnBuildsChanged: s.refreshBuilds,
 			OnUninstalled:   s.uninstalled,
+			AppMissing:      s.appMissing,
 		})
-		if s.notice == "" {
+		var notices []m.Widget
+		if s.appMissing {
+			notices = append(notices, notice(bc, appMissingText))
+		}
+		if s.notice != "" {
+			notices = append(notices, notice(bc, s.notice))
+		}
+		if len(notices) == 0 {
 			return editorPage
 		}
-		return m.NewColumn([]m.Widget{notice(bc, s.notice), m.NewExpanded(editorPage)},
+		return m.NewColumn(append(notices, m.NewExpanded(editorPage)),
 			m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStretch})
 	case s.openErr != "":
 		return m.NewAlign(notice(bc, s.openErr), m.AlignOpts{Alignment: m.AlignmentTopCenter})
 	}
 	return centeredText(bc, openingText)
+}
+
+// leftPane is the left side of the window: the Apps and Installed tabs over the app list
+// or the list of the installed builds (SPEC §5). Both lists stay alive, so the search and
+// the filter of the Apps tab are kept while the Installed tab is on screen.
+func (s *homeState) leftPane(list m.Widget) m.Widget {
+	installedBuilds := InstalledBuilds(s.allBuilds)
+	running := ""
+	if s.known && !s.firejail.Missing {
+		running = s.firejail.Version
+	}
+	var openBuild int64
+	switch {
+	case s.editor != nil:
+		openBuild = s.editor.Build().ID
+	case s.opening:
+		openBuild = s.openingBuild
+	}
+	installed := NewInstalledList(s.Widget().backend, installedBuilds, InstalledListOpts{
+		Apps:     s.apps,
+		Running:  running,
+		BaseGone: s.baseGone,
+		Loading:  !s.buildsRead,
+		Error:    s.buildsErr,
+		Selected: openBuild,
+		OnSelect: func(b store.Build, app apps.App, found bool) {
+			s.SetState(func() { s.selectBuild(b, app, found) })
+		},
+	})
+	tabs := m.NewDefaultTabController(2, m.NewTabBar([]m.Widget{
+		m.NewTab(m.TabOpts{Key: m.NewValueKey("tab:apps"), Text: appsTabText}),
+		m.NewTab(m.TabOpts{Key: m.NewValueKey("tab:installed"), Text: installedTabLabel(len(installedBuilds))}),
+	}, m.TabBarOpts{
+		OnTap: func(i int) { s.SetState(func() { s.leftTab = i }) },
+	}), m.DefaultTabControllerOpts{InitialIndex: s.leftTab, AnimationDuration: m.Some(time.Duration(0))})
+	pages := make([]m.Widget, 2)
+	pages[tabApps], pages[tabInstalled] = list, installed
+	return m.NewColumn([]m.Widget{
+		tabs,
+		m.NewExpanded(m.NewIndexedStack(pages, m.IndexedStackOpts{
+			Index:  m.Some(s.leftTab),
+			Sizing: m.StackFitExpand,
+		})),
+	}, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStretch})
 }
 
 // updatedApps returns the apps with a build made with another firejail than the one that

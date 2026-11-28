@@ -35,16 +35,16 @@ const (
 	uninstallText = "Uninstall"
 	previewText   = "Preview"
 	tryText       = "Try"
-	buildText     = "Build"
+	buildText     = "Install"
 
 	firejailUpdatedText = "firejail updated"
 	baseMissingText     = "base profile missing"
 
 	busyCheckingText  = "Checking the Extra rules…"
 	busyPreparingText = "Preparing the files…"
-	busyBuildingText  = "Building…"
+	busyBuildingText  = "Installing…"
 	busyUninstallText = "Uninstalling…"
-	problemsBlockText = "Fix the problems listed above first: they stop Try and Build."
+	problemsBlockText = "Fix the problems listed above first: they stop Try and Install."
 )
 
 // hasErrors reports whether the editor has a problem that stops Try and Build.
@@ -52,9 +52,10 @@ func (s *editorPageState) hasErrors() bool {
 	return slices.ContainsFunc(s.editor().Problems(), func(p firejail.Problem) bool { return p.Severity == firejail.SeverityError })
 }
 
-// canRun reports whether Try and Build may be pressed.
+// canRun reports whether Try and Install may be pressed.
 func (s *editorPageState) canRun() bool {
-	return s.busy == busyNone && !s.Widget().o.FirejailMissing && !s.hasErrors()
+	o := s.Widget().o
+	return s.busy == busyNone && !o.FirejailMissing && !o.AppMissing && !s.hasErrors()
 }
 
 // buttons is the bar at the bottom: Uninstall (for an installed build) on the left,
@@ -245,7 +246,7 @@ func buildFailedText(err error) string {
 	if text := knownFailure(err); text != "" {
 		return text
 	}
-	return "Jailcat could not build this sandbox: " + plainReason(err) + "."
+	return "Jailcat could not install this sandbox: " + plainReason(err) + "."
 }
 
 // knownFailure explains the failures the user can do something about; "" for others.
@@ -262,7 +263,7 @@ func knownFailure(err error) string {
 	case store.TagSandboxNameTaken:
 		return "Another build already has this sandbox name. Choose another one in the Launcher tab."
 	case install.TagConflictsRemain:
-		return "Some files are in the way. Press Build again to see which."
+		return "Some files are in the way. Press Install again to see which."
 	}
 	return ""
 }

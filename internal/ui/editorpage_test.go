@@ -105,7 +105,7 @@ func TestEditorOpensForANewApp(t *testing.T) {
 	if got := p.profileButtonText(); got != "Default" {
 		t.Errorf("the profile button says %q, want Default", got)
 	}
-	if n := p.ts.Count(gluttertest.ByType[*m.Tab]()); n != 9 {
+	if n := p.ts.Count(gluttertest.Descendant(gluttertest.ByType[*EditorPage](), gluttertest.ByType[*m.Tab]())); n != 9 {
 		t.Errorf("%d tabs, want 9", n)
 	}
 	for _, name := range []string{"Files", "Network", "Devices", "Desktop", "Security", "Programs", "Limits", "Launcher", "Extra rules"} {
@@ -120,7 +120,7 @@ func TestEditorOpensForANewApp(t *testing.T) {
 	if !p.ts.Exists(gluttertest.ByText("firejail-calculator")) || !p.ts.Exists(gluttertest.ByType[*AppIcon]()) {
 		t.Error("the header is incomplete")
 	}
-	// The button bar: Preview, Try and Build work; no Uninstall for a build that is not installed.
+	// The button bar: Preview, Try and Install work; no Uninstall for a build that is not installed.
 	for _, k := range []string{"button:preview", "button:try", "button:build"} {
 		if !p.pressable(k) {
 			t.Errorf("%s does not work", k)
