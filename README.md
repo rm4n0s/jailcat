@@ -6,19 +6,26 @@
 
 Jailcat is a desktop app for [firejail](https://firejail.wordpress.com/). It lists every application you can start (the ones in your application menu and every program on your `$PATH`), lets you choose what a sandboxed copy of one may see and do, and installs that copy under a new name, `firejail-<app>`, in your application menu and in `~/.local/bin`. The sandboxed copy gets the app's own icon with a small jail-bar badge, so you can tell it from the original.
 
-![Jailcat's build editor](docs/implemented-proof-images/4.3-files-tab.png)
+![Jailcat: the Installed tab and a build open in the editor](docs/implemented-proof-images/installed-tab.png)
 
 It is written in Go with [Glutter](https://github.com/rm4n0s/glutter) for the window and SQLite for its data. Linux only.
 
 ## Install
 
-You need Go 1.27 or newer, a C compiler (`gcc`, for SQLite) and firejail:
+You need Go 1.27 or newer, a C compiler (`gcc`, for SQLite) and firejail. Install Jailcat with [Soft](https://github.com/rm4n0s/soft), which builds it with your Go, puts it in your application menu with its logo, and keeps it updated:
+
+```
+soft install github.com/rm4n0s/jailcat
+```
+
+Or with Go alone, without a menu entry:
 
 ```
 go install github.com/rm4n0s/jailcat/cmd/jailcat@latest
-jailcat -setup-desktop     # optional: puts Jailcat itself in your application menu
 jailcat
 ```
+
+If you used `jailcat -setup-desktop` of an older version, remove `~/.local/share/applications/io.github.rm4n0s.jailcat.desktop` and `~/.local/share/icons/hicolor/scalable/apps/io.github.rm4n0s.jailcat.svg` before installing with Soft: Soft does not write over files it did not make.
 
 Jailcat never needs root and never writes outside your own folders.
 

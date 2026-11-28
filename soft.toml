@@ -1,0 +1,14 @@
+# Jailcat for Soft (github.com/rm4n0s/soft): `soft install github.com/rm4n0s/jailcat` builds
+# it with `go install` and adds it to the application menu with its logo (SPEC §3.2). The id
+# is the app ID of Jailcat's window (install.AppID), so the desktop ties the window to this
+# entry.
+
+[[app]]
+cmd        = "./cmd/jailcat"
+name       = "Jailcat"
+comment    = "Build firejail sandboxes for your applications"
+categories = ["System", "Security", "Utility"]
+keywords   = ["firejail", "sandbox", "security", "jail", "isolation"]
+id         = "io.github.rm4n0s.jailcat"
+wm-class   = "io.github.rm4n0s.jailcat"
+icon       = "assets/jailcat.svg"

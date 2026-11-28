@@ -50,12 +50,13 @@ All folders come from `internal/xdg`, resolved once at start from the environmen
 
 Jailcat creates its folders with mode `0700` (data, homes, appdata) or `0755` (the rest) when they are missing. If the bin folder is not on `$PATH`, the Launcher tab says so.
 
-### §3.2 Jailcat in the application menu (`-setup-desktop`)
-`jailcat -setup-desktop` adds Jailcat itself to the desktop's application menu and exits, without opening the window, the log or the database (the owner's request, 2026-10-27, like english-tutor's flag of the same name). It writes, under `$XDG_DATA_HOME` (`~/.local/share` when unset or not absolute):
-- `icons/hicolor/scalable/apps/io.github.rm4n0s.jailcat.svg`: Jailcat's own icon (`assets/jailcat.svg`)
-- `applications/io.github.rm4n0s.jailcat.desktop`: a desktop entry named after the app ID, so the window's Wayland `app_id` and X11 `WM_CLASS` match it (`StartupWMClass=io.github.rm4n0s.jailcat`). `Name=Jailcat`, `Comment=Build firejail sandboxes for your applications`, `Exec` is the absolute path of the running program with symbolic links resolved (quoted and escaped as the Desktop Entry Specification requires), `Icon=io.github.rm4n0s.jailcat`, `Terminal=false`, `Categories=System;Security;Utility;`
+### §3.2 Jailcat in the application menu (Soft)
+Jailcat puts itself in the application menu through [Soft](https://github.com/rm4n0s/soft) (the owner's request, 2026-11-28): `soft install github.com/rm4n0s/jailcat` builds it with `go install` and writes its menu entry and icon. Jailcat has no flag of its own for this: the `-setup-desktop` flag of 1.0 to 1.2 is removed, and `jailcat` takes no flags.
 
-Both files are written through a temporary file renamed over the target, the icon first, so running the flag again (after moving or rebuilding the program) replaces them. They carry no `X-Jailcat-Build` key: they are not a build and are not recorded in the database. The program prints where it wrote the files, or, on failure, the reason, and exits with 1. The entry points at the program that ran the flag, so it should be run from the installed binary (`go install`), not from `go run`.
+- `soft.toml` at the module root declares the one desktop application, `./cmd/jailcat`: `name = "Jailcat"`, `comment = "Build firejail sandboxes for your applications"`, `categories = ["System", "Security", "Utility"]`, keywords, `id` and `wm-class` `io.github.rm4n0s.jailcat`, and `icon = "assets/jailcat.svg"`
+- The id is the app ID the window is opened with (`install.AppID`), so the window's Wayland `app_id` and X11 `WM_CLASS` match the entry Soft writes (`io.github.rm4n0s.jailcat.desktop`, icon `io.github.rm4n0s.jailcat.svg`)
+- The repository carries the GitHub topic `soft-app`, so Soft's Discover finds it
+- Soft never writes over a menu entry it did not write: whoever ran `jailcat -setup-desktop` with an older Jailcat removes `~/.local/share/applications/io.github.rm4n0s.jailcat.desktop` and `~/.local/share/icons/hicolor/scalable/apps/io.github.rm4n0s.jailcat.svg` before installing with Soft
 
 ## §4 Finding apps
 

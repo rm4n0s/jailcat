@@ -1,8 +1,5 @@
 // Command jailcat is a desktop GUI that builds firejail sandboxes for the applications of
 // a Linux system and installs them in the application menu and the bin folder (SPEC §1).
-//
-// With -setup-desktop it only adds Jailcat itself to the application menu and exits
-// (SPEC §3.2).
 package main
 
 import (
@@ -13,7 +10,6 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"path/filepath"
 
 	"github.com/rm4n0s/errors"
 	m "github.com/rm4n0s/glutter/material"
@@ -26,15 +22,14 @@ import (
 )
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(run(os.Args[1:], os.Stderr))
 }
 
-// run is main with its arguments and output streams, and returns the exit code.
-func run(args []string, stdout, stderr io.Writer) int {
+// run is main with its arguments and error stream, and returns the exit code. Jailcat takes
+// no flags: -h prints the usage, anything else is an error.
+func run(args []string, stderr io.Writer) int {
 	flags := flag.NewFlagSet("jailcat", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	setupDesktop := flags.Bool("setup-desktop", false,
-		"add Jailcat to the application menu (an entry and an icon under $XDG_DATA_HOME) and exit")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -58,31 +53,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, "Jailcat could not work out its folders.", err)
 	}
 
-	if *setupDesktop {
-		return runSetupDesktop(ctx, dirs, stdout, stderr)
-	}
 	return runApp(ctx, env, dirs, stderr)
-}
-
-// runSetupDesktop writes Jailcat's menu entry and icon for the running program and prints
-// where they are. It touches nothing else: no window, no log, no database, no folder of
-// Jailcat's data.
-func runSetupDesktop(ctx context.Context, dirs xdg.Dirs, stdout, stderr io.Writer) int {
-	exe, err := os.Executable()
-	if err == nil {
-		exe, err = filepath.EvalSymlinks(exe)
-	}
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "jailcat: cannot find the running program: %v\n", err)
-		return 1
-	}
-	res, err := install.SetupDesktop(ctx, dirs, exe)
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "jailcat: cannot add Jailcat to the application menu: %v\n", err)
-		return 1
-	}
-	_, _ = fmt.Fprintf(stdout, "Wrote %s\nWrote %s\n", res.DesktopFile, res.IconFile)
-	return 0
 }
 
 // runApp opens the database and the window.

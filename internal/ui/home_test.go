@@ -477,5 +477,5 @@ func TestGoldenHomeInstalled(t *testing.T) {
 	p.openInstalled()
 	p.tap("build:firejail-firefox-2")
 	p.editorReady()
-	p.golden("home-installed", "")
+	p.golden("home-installed", "installed-tab.png")
 }

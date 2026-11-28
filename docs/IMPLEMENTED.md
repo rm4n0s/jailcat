@@ -313,3 +313,17 @@ Copy this block, fill it in, and keep every heading. Write "none" where somethin
 - **Proof:** none (the user-desktop screenshots `5.1-menu.png` and `5.1-running.png` were not taken)
 - **Manual checks:** **not done.** The owner asked to publish once the work was finished (2026-10-28) before doing the step's manual checks on the real desktop (menu entry and icon, the running sandboxed VS Code with its taskbar grouping, `firejail-code` from bash, Uninstall removing the entry). They remain to be done on the released version.
 - **Deviations and follow-ups:** run `go test -tags jailcat_firejail ./...` outside a sandbox on this release, and the manual checks above; a fix found by either goes into a 1.0.x patch.
+
+## Soft, no -setup-desktop, screenshots retaken
+
+- **Date:** 2026-11-28
+- **Branch:** feat/soft-toml
+- **Summary:** Jailcat is installed into the application menu by [Soft](https://github.com/rm4n0s/soft): `soft.toml` declares `./cmd/jailcat` with Jailcat's name, comment, categories, keywords, `io.github.rm4n0s.jailcat` as id and wm-class, and `assets/jailcat.svg`; the repository has the topic `soft-app`. The `-setup-desktop` flag and `install.SetupDesktop` are removed (SPEC §3.2 rewritten); `install.AppID` stays for the window. Every proof image of the steps above is retaken so it shows the app as it is now (the Apps and Installed tabs, the Install button, Add file).
+- **Main files:** `soft.toml`, `cmd/jailcat/main.go`, `internal/install/appid.go`, `README.md`, `docs/SPEC.md`, `docs/implemented-proof-images/`.
+- **Tests:** `main` refuses `-setup-desktop` as an unknown flag; the golden test of the Installed tab also writes `installed-tab.png`.
+- **Checks:** gofmt ✅ · go vet ✅ · golangci-lint ✅ · go test -race ✅ · firejail tests not run (no build output changed).
+- **Proof:**
+  ![Installed tab](implemented-proof-images/installed-tab.png)
+  The Installed tab with a build open: four builds, "firejail updated" and "app not found" marks, Uninstall, Preview, Try and Install; viewed by the manager. The method-A images (4.1 to 4.7) are the goldens, byte for byte; `4.1-app.png` and `4.7-built.png` are retaken with method B on a scratch home (the build of `4.7-built.png` made through `LocalBackend` with the real firejail, whose check fails inside Claude Code's sandbox; the build is installed all the same).
+- **Manual checks:** none
+- **Deviations and follow-ups:** a menu entry written by an older `-setup-desktop` blocks Soft's; the README and SPEC §3.2 say which two files to remove.
